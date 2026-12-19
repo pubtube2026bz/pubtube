@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>PUBTUBE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#0f0f0f;font-family:Roboto,Arial,sans-serif}
+#app{max-width:480px;margin:auto;min-height:100vh;position:relative}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.h{display:flex;align-items:center;gap:4px;padding:0 16px;height:56px;position:sticky;top:0;background:#fff;z-index:5}
+.t{font-size:22px;font-weight:700;margin:0;letter-spacing:-1px}
+main{padding-bottom:80px}
+.ib{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center}
+.tb{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;height:64px;background:#fff;display:flex;align-items:center;justify-content:space-around;border-top:1px solid #e5e5e5;z-index:5}
+.tb button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;min-width:56px;min-height:48px;color:#606060}
+.tb .on{color:#0f0f0f;font-weight:700}
+.tb .pl{width:44px;height:44px;min-width:44px;border-radius:50%;border:1.5px solid #0f0f0f;color:#0f0f0f;justify-content:center}
+.chips{display:flex;gap:8px;padding:6px 16px 10px;overflow-x:auto}
+.chip{padding:0 12px;border-radius:8px;background:#f2f2f2;font-size:14px;font-weight:500;min-height:36px;white-space:nowrap}
+.chip.on{background:#0f0f0f;color:#fff}
+.av{width:40px;height:40px;border-radius:50%;background:#e8e8e8;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+.row{display:flex;align-items:center;gap:12px;padding:10px 16px}
+.row b,.vm b{display:block;font-size:15px;font-weight:500}
+.s{font-size:12px;color:#606060}.pad{padding:16px;display:block}
+video,.im{width:100%;aspect-ratio:16/9;background:#000;display:block;object-fit:contain}
+.vm{display:flex;gap:12px;padding:12px 16px}
+.au{padding:32px 24px;display:flex;flex-direction:column;gap:12px}
+input,select{font:inherit;padding:12px;border:1px solid #ccc;border-radius:8px;width:100%;min-height:44px}
+.pr,.sc{min-height:44px;border-radius:22px;font-weight:500;width:100%}
+.pr{background:#E62117;color:#fff}.pr:disabled{opacity:.5}.sc{background:#f2f2f2}
+.er{color:#c00;font-size:13px;margin:0}
+.md{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.bx{background:#fff;width:100%;max-width:480px;padding:20px;border-radius:16px 16px 0 0;display:flex;flex-direction:column;gap:12px}
+.ms{padding:8px 16px;height:calc(100dvh - 260px);overflow:auto;display:flex;flex-direction:column;gap:6px}
+.mg{background:#f2f2f2;padding:8px 12px;border-radius:14px;max-width:80%;align-self:flex-start;word-break:break-word}
+.mg.me{background:#E62117;color:#fff;align-self:flex-end}
+.sd{display:flex;gap:8px;padding:8px 16px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
+<script>
+const SB_URL='https://yhfggegbmmiedejvqlmj.supabase.co', SB_KEY='sb_publishable_8oLNiBH2FseFYEuFv53evw_ACKODzhR';
+const sb=supabase.createClient(SB_URL,SB_KEY);
+const app=document.getElementById('app'),$=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ago=d=>{const m=(Date.now()-new Date(d))/6e4;return (m<60?Math.max(1,~~m)+' min':m<1440?~~(m/60)+' h':~~(m/1440)+' d')+' ago'};
+const CATS=['All','Music','Comedy','Stories'];
+const IC={home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',status:'<circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',plus:'<path d="M12 5v14M5 12h14"/>',back:'<path d="M15 5l-7 7 7 7"/>'};
+const svg=p=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const LOGO='<svg width="30" height="21" viewBox="0 0 30 21" aria-hidden="true"><rect width="30" height="21" rx="6" fill="#E62117"/><path d="M12 6l8 4.5-8 4.5z" fill="#fff"/></svg>';
+let me=null,prof=null,tab='home',cat='All',peer=null,rt=null;
+
+async function boot(){
+  const{data:{session}}=await sb.auth.getSession();me=session?.user||null;
+  if(me){
+    const{data}=await sb.from('profiles').select('*').eq('id',me.id).single();prof=data;
+    if(rt)sb.removeChannel(rt);
+    rt=sb.channel('msg').on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:`receiver=eq.${me.id}`},p=>{if(peer&&p.new.sender===peer.id)addMsg(p.new)}).subscribe();
+  }
+  draw();
+}
+function authView(){
+  app.innerHTML=`<div class="au"><div class="h" style="padding:0">${LOGO}<h1 class="t">PUBTUBE</h1></div><input id="un" placeholder="Username (sign up only)"><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password (6+ characters)"><button class="pr" id="li">Log in</button><button class="sc" id="su">Sign up</button><p class="er" id="er"></p></div>`;
+  const v=i=>$(i).value.trim();
+  $('li').onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:v('em'),password:$('pw').value});error?$('er').textContent=error.message:boot()};
+  $('su').onclick=async()=>{const u=v('un');if(u.length<3)return $('er').textContent='Username must be at least 3 characters';
+    const{data,error}=await sb.auth.signUp({email:v('em'),password:$('pw').value,options:{data:{username:u}}});
+    if(error)return $('er').textContent=error.message;
+    data.session?boot():$('er').textContent='Check your email to confirm, then press Log in.'};
+}
+const nb=(t,l)=>`<button data-t="${t}" class="${tab===t?'on':''}">${svg(IC[t])}${l}</button>`;
+function draw(){
+  if(!me)return authView();
+  app.innerHTML=`<div class="h">${LOGO}<h1 class="t">PUBTUBE</h1></div><main id="m"></main><nav class="tb">${nb('home','Home')}${nb('status','Status')}<button class="pl" id="add" aria-label="Post">${svg(IC.plus)}</button>${nb('chat','Chat')}${nb('me','Me')}</nav>`;
+  app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;peer=null;draw()});
+  $('add').onclick=()=>sheet(tab==='status'?'status':'video');
+  ({home:vHome,status:vStatus,chat:vChat,me:vMe})[tab]();
+}
+async function vHome(){
+  const m=$('m');
+  m.innerHTML=`<div class="chips">${CATS.map(c=>`<button class="chip${c===cat?' on':''}">${c}</button>`).join('')}</div><span id="l" class="s pad">Loading...</span>`;
+  m.querySelectorAll('.chip').forEach((b,i)=>b.onclick=()=>{cat=CATS[i];vHome()});
+  let q=sb.from('videos').select('*,profiles(username)').order('created_at',{ascending:false}).limit(30);
+  if(cat!=='All')q=q.eq('category',cat);
+  const{data,error}=await q,l=$('l');if(!l)return;
+  if(error)return l.textContent='Error: '+error.message;
+  l.outerHTML=data.length?data.map(v=>{const u=v.profiles?.username||'?';
+    return `<div><video controls preload="metadata" playsinline src="${esc(v.url)}"></video><div class="vm"><div class="av">${esc(u[0]).toUpperCase()}</div><div><b>${esc(v.title)}</b><span class="s">${esc(u)} · ${esc(v.category)} · ${ago(v.created_at)}</span></div></div></div>`}).join(''):'<p class="s pad">No videos yet. Tap + to post the first one!</p>';
+}
+async function vStatus(){
+  const m=$('m');m.innerHTML='<span id="l" class="s pad">Loading...</span>';
+  const{data,error}=await sb.from('statuses').select('*,profiles(username)').gte('created_at',new Date(Date.now()-864e5).toISOString()).order('created_at',{ascending:false});
+  const l=$('l');if(!l)return;if(error)return l.textContent='Error: '+error.message;
+  l.outerHTML=`<p class="s pad">Status lasts 24 hours. Tap + to add yours.</p>`+data.map(x=>{const u=x.profiles?.username||'?';
+    const md=x.kind==='video'?`<video controls preload="metadata" playsinline src="${esc(x.url)}"></video>`:`<img class="im" alt="" src="${esc(x.url)}">`;
+    return `<div><div class="row"><div class="av" style="border:3px solid #E62117">${esc(u[0]).toUpperCase()}</div><div><b>${esc(u)}</b><span class="s">${ago(x.created_at)}</span></div></div>${md}</div>`}).join('');
+}
+async function vChat(){
+  if(peer)return thread();
+  const m=$('m');m.innerHTML='<span id="l" class="s pad">Loading...</span>';
+  const{data,error}=await sb.from('profiles').select('*').neq('id',me.id).order('username');
+  const l=$('l');if(!l)return;if(error)return l.textContent='Error: '+error.message;
+  l.outerHTML=data.length?data.map((p,i)=>`<button class="row" style="width:100%;text-align:left" data-i="${i}"><div class="av" style="width:52px;height:52px">${esc(p.username[0]).toUpperCase()}</div><b>${esc(p.username)}</b></button>`).join(''):'<p class="s pad">No other users yet. Invite your friends!</p>';
+  m.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{peer=data[b.dataset.i];vChat()});
+}
+async function thread(){
+  const m=$('m');
+  m.innerHTML=`<div class="row"><button id="bk" class="ib" aria-label="Back">${svg(IC.back)}</button><b>${esc(peer.username)}</b></div><div id="ms" class="ms"></div><form id="f" class="sd"><input id="tx" placeholder="Type a message" autocomplete="off"><button class="pr" style="width:auto;padding:0 16px">Send</button></form>`;
+  $('bk').onclick=()=>{peer=null;vChat()};
+  const{data}=await sb.from('messages').select('*').or(`and(sender.eq.${me.id},receiver.eq.${peer.id}),and(sender.eq.${peer.id},receiver.eq.${me.id})`).order('created_at').limit(100);
+  (data||[]).forEach(addMsg);
+  $('f').onsubmit=async e=>{e.preventDefault();const body=$('tx').value.trim();if(!body)return;$('tx').value='';
+    const{data,error}=await sb.from('messages').insert({receiver:peer.id,body}).select().single();
+    error?alert(error.message):addMsg(data)};
+}
+function addMsg(x){const b=$('ms');if(!b)return;b.insertAdjacentHTML('beforeend',`<div class="mg${x.sender===me.id?' me':''}">${esc(x.body)}</div>`);b.scrollTop=b.scrollHeight}
+async function vMe(){
+  const m=$('m');
+  const{count}=await sb.from('videos').select('*',{count:'exact',head:true}).eq('user_id',me.id);
+  m.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center;gap:6px;padding:24px 16px"><div class="av" style="width:88px;height:88px;font-size:32px">${esc((prof?.username||'?')[0]).toUpperCase()}</div><b style="font-size:20px">${esc(prof?.username)}</b><span class="s">${esc(me.email)}</span><span class="s">Videos posted: ${count??0}</span><button class="sc" id="lo" style="margin-top:16px">Log out</button></div>`;
+  $('lo').onclick=async()=>{await sb.auth.signOut();me=null;prof=null;draw()};
+}
+function sheet(kind){
+  const v=kind==='video',d=document.createElement('div');d.className='md';
+  d.innerHTML=`<div class="bx"><b>${v?'Post video':'Add status'}</b>${v?`<input id="ti" placeholder="Video title"><select id="ca">${CATS.slice(1).map(c=>`<option>${c}</option>`).join('')}</select>`:''}<input id="fl" type="file" accept="${v?'video/*':'image/*,video/*'}"><p class="er" id="er"></p><button class="pr" id="go">${v?'Post':'Add'}</button><button class="sc" id="cx">Cancel</button></div>`;
+  document.body.appendChild(d);$('cx').onclick=()=>d.remove();
+  $('go').onclick=async()=>{
+    const f=$('fl').files[0];if(!f)return $('er').textContent='Choose a file first';
+    if(f.size>50*1048576)return $('er').textContent='File must be under 50 MB';
+    $('go').disabled=true;$('go').textContent='Uploading...';
+    try{
+      const path=`${me.id}/${Date.now()}-${f.name.replace(/[^\w.]/g,'_')}`;
+      const up=await sb.storage.from('media').upload(path,f);if(up.error)throw up.error;
+      const url=sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+      const r=v?await sb.from('videos').insert({title:$('ti').value.trim()||'New video',category:$('ca').value,url}):await sb.from('statuses').insert({url,kind:f.type.startsWith('video')?'video':'image'});
+      if(r.error)throw r.error;
+      d.remove();if(v)tab='home';draw();
+    }catch(e){$('er').textContent=e.message;$('go').disabled=false;$('go').textContent='Try again'}
+  };
+}
+boot();
+</script>
+</body>
+</html>
